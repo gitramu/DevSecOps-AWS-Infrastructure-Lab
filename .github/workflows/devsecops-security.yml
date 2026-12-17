@@ -95,7 +95,7 @@ jobs:
 
       - name: Upload Checkov report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: checkov-security-report
           path: security-reports/checkov-report.txt
@@ -110,10 +110,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Install Trivy
-        uses: aquasecurity/setup-trivy@e07451d2e059ed86c2870430ea286b3a9e0bf241
-        with:
-          version: v0.68.2
+      - name: Install Trivy directly from GitHub Releases
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TRIVY_VERSION="0.77.0"
+          ARCHIVE="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          BASE_URL="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+
+          curl --fail --location --silent --show-error --retry 3 \
+            --output "$ARCHIVE" \
+            "${BASE_URL}/${ARCHIVE}"
+
+          curl --fail --location --silent --show-error --retry 3 \
+            --output trivy-checksums.txt \
+            "${BASE_URL}/trivy_${TRIVY_VERSION}_checksums.txt"
+
+          grep -E "^[[:xdigit:]]{64}  ${ARCHIVE}$" trivy-checksums.txt \
+            > trivy-checksum.txt
+
+          sha256sum --check trivy-checksum.txt
+
+          tar -xzf "$ARCHIVE" trivy
+          sudo install -m 0755 trivy /usr/local/bin/trivy
+
+          trivy --version
 
       - name: Run Trivy filesystem scan
         run: |
@@ -130,7 +152,7 @@ jobs:
 
       - name: Upload Trivy filesystem report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: trivy-filesystem-report
           path: security-reports/trivy-fs-report.json
@@ -145,10 +167,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Install Trivy
-        uses: aquasecurity/setup-trivy@e07451d2e059ed86c2870430ea286b3a9e0bf241
-        with:
-          version: v0.68.2
+      - name: Install Trivy directly from GitHub Releases
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TRIVY_VERSION="0.77.0"
+          ARCHIVE="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          BASE_URL="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+
+          curl --fail --location --silent --show-error --retry 3 \
+            --output "$ARCHIVE" \
+            "${BASE_URL}/${ARCHIVE}"
+
+          curl --fail --location --silent --show-error --retry 3 \
+            --output trivy-checksums.txt \
+            "${BASE_URL}/trivy_${TRIVY_VERSION}_checksums.txt"
+
+          grep -E "^[[:xdigit:]]{64}  ${ARCHIVE}$" trivy-checksums.txt \
+            > trivy-checksum.txt
+
+          sha256sum --check trivy-checksum.txt
+
+          tar -xzf "$ARCHIVE" trivy
+          sudo install -m 0755 trivy /usr/local/bin/trivy
+
+          trivy --version
 
       - name: Scan Kubernetes manifests
         run: |
@@ -163,7 +207,7 @@ jobs:
 
       - name: Upload Kubernetes scan report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: trivy-kubernetes-report
           path: security-reports/trivy-kubernetes-report.json
