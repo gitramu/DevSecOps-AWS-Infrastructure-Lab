@@ -1,0 +1,171 @@
+
+name: DevSecOps Security Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devsecops-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terraform-validation:
+    name: Terraform Format and Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Terraform version
+        run: terraform version
+
+      - name: Terraform format check
+        run: terraform fmt -check -recursive terraform
+
+      - name: Terraform initialization and validation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          directories=(
+            terraform/checkov-lab
+            terraform/cloudtrail
+            terraform/environments/dev
+            terraform/guardduty
+            terraform/iam-mfa
+            terraform/state-bootstrap
+          )
+
+          for dir in "${directories[@]}"; do
+            echo "======================================"
+            echo "Validating: $dir"
+            echo "======================================"
+
+            terraform -chdir="$dir" init \
+              -backend=false \
+              -input=false \
+              -no-color
+
+            terraform -chdir="$dir" validate -no-color
+          done
+
+  checkov-security:
+    name: Checkov Infrastructure Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Checkov
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install checkov
+
+      - name: Run Checkov
+        run: |
+          set -o pipefail
+          mkdir -p security-reports
+
+          checkov -d terraform \
+            --framework terraform \
+            --soft-fail \
+            --output cli | tee security-reports/checkov-report.txt
+
+      - name: Upload Checkov report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkov-security-report
+          path: security-reports/checkov-report.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+  trivy-filesystem:
+    name: Trivy Filesystem Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@e07451d2e059ed86c2870430ea286b3a9e0bf241
+        with:
+          version: v0.68.2
+
+      - name: Run Trivy filesystem scan
+        run: |
+          mkdir -p security-reports
+
+          trivy fs \
+            --scanners vuln,misconfig,secret \
+            --severity HIGH,CRITICAL \
+            --skip-dirs .git \
+            --exit-code 0 \
+            --format json \
+            --output security-reports/trivy-fs-report.json \
+            .
+
+      - name: Upload Trivy filesystem report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-filesystem-report
+          path: security-reports/trivy-fs-report.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  kubernetes-security:
+    name: Trivy Kubernetes Configuration Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@e07451d2e059ed86c2870430ea286b3a9e0bf241
+        with:
+          version: v0.68.2
+
+      - name: Scan Kubernetes manifests
+        run: |
+          mkdir -p security-reports
+
+          trivy config \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            --format json \
+            --output security-reports/trivy-kubernetes-report.json \
+            kubernetes/base
+
+      - name: Upload Kubernetes scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-kubernetes-report
+          path: security-reports/trivy-kubernetes-report.json
+          if-no-files-found: ignore
+          retention-days: 14
