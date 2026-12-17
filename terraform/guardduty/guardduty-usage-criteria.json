@@ -1,0 +1,7 @@
+{
+  "DataSources": [
+    "FLOW_LOGS",
+    "CLOUD_TRAIL",
+    "DNS_LOGS"
+  ]
+}
