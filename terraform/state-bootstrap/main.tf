@@ -1,4 +1,5 @@
-﻿terraform {
+
+terraform {
   required_version = ">= 1.5.0"
 
   required_providers {
@@ -19,12 +20,14 @@ resource "aws_s3_bucket" "terraform_state" {
   bucket = "devsecops-lab-tfstate-${data.aws_caller_identity.current.account_id}-use1"
 
   tags = {
-    Name      = "devsecops-lab-terraform-state"
-    Project   = "devsecops-lab"
-    ManagedBy = "Terraform"
+    Name        = "devsecops-lab-terraform-state"
+    Environment = "dev"
+    ManagedBy   = "Terraform"
+    Purpose     = "Terraform Remote State"
   }
 }
 
+# Enable S3 bucket versioning
 resource "aws_s3_bucket_versioning" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -33,6 +36,7 @@ resource "aws_s3_bucket_versioning" "terraform_state" {
   }
 }
 
+# Enable server-side encryption
 resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -40,9 +44,12 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state" 
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"
     }
+
+    bucket_key_enabled = false
   }
 }
 
+# Block all public access
 resource "aws_s3_bucket_public_access_block" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -52,21 +59,34 @@ resource "aws_s3_bucket_public_access_block" "terraform_state" {
   restrict_public_buckets = true
 }
 
+# Enforce bucket ownership
+resource "aws_s3_bucket_ownership_controls" "terraform_state" {
+  bucket = aws_s3_bucket.terraform_state.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
+# Enforce HTTPS-only access
 resource "aws_s3_bucket_policy" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
   policy = jsonencode({
     Version = "2012-10-17"
+
     Statement = [
       {
         Sid       = "DenyInsecureTransport"
         Effect    = "Deny"
         Principal = "*"
         Action    = "s3:*"
+
         Resource = [
           aws_s3_bucket.terraform_state.arn,
           "${aws_s3_bucket.terraform_state.arn}/*"
         ]
+
         Condition = {
           Bool = {
             "aws:SecureTransport" = "false"

@@ -1,0 +1,142 @@
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 45, unit: 'MINUTES')
+        buildDiscarder(logRotator(
+            numToKeepStr: '10',
+            artifactNumToKeepStr: '10'
+        ))
+    }
+
+    environment {
+        PROJECT_NAME = 'DevSecOps-AWS-Infrastructure'
+        SECURITY_REPORT_DIR = 'security-reports'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                echo "Starting ${PROJECT_NAME} security pipeline"
+            }
+        }
+
+        stage('Check Tools') {
+            steps {
+                sh '''
+                    set -eu
+                    terraform version
+                    checkov --version
+                    trivy --version
+                '''
+            }
+        }
+
+        stage('Terraform Format') {
+            steps {
+                sh '''
+                    set -eu
+                    terraform fmt -check -recursive terraform
+                '''
+            }
+        }
+
+        stage('Terraform Validate') {
+            steps {
+                sh '''
+                    set -eu
+
+                    for dir in \
+                        terraform/checkov-lab \
+                        terraform/cloudtrail \
+                        terraform/environments/dev \
+                        terraform/guardduty \
+                        terraform/iam-mfa \
+                        terraform/state-bootstrap
+                    do
+                        echo "Validating: $dir"
+
+                        terraform -chdir="$dir" init \
+                            -backend=false \
+                            -input=false \
+                            -no-color
+
+                        terraform -chdir="$dir" validate -no-color
+                    done
+                '''
+            }
+        }
+
+        stage('Checkov Security Scan') {
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p "$SECURITY_REPORT_DIR"
+
+                    checkov \
+                        -d terraform \
+                        --framework terraform \
+                        --quiet \
+                        --output cli \
+                        --soft-fail-on MEDIUM,LOW
+
+                    checkov \
+                        -d terraform \
+                        --framework terraform \
+                        --output json \
+                        --output-file-path "$SECURITY_REPORT_DIR/checkov-report.json" \
+                        --soft-fail
+                '''
+            }
+        }
+
+        stage('Trivy Filesystem Scan') {
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p "$SECURITY_REPORT_DIR"
+
+                    trivy fs \
+                        --scanners vuln,misconfig,secret \
+                        --severity HIGH,CRITICAL \
+                        --skip-dirs .git \
+                        --skip-dirs '**/.terraform' \
+                        --skip-dirs security-reports \
+                        --skip-files '**/*.tfstate' \
+                        --skip-files '**/*.tfstate.*' \
+                        --skip-files '**/*.tfplan' \
+                        --skip-files '**/crash.log' \
+                        --exit-code 1 \
+                        --format json \
+                        --output "$SECURITY_REPORT_DIR/trivy-fs-report.json" \
+                        .
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts(
+                artifacts: 'security-reports/**',
+                allowEmptyArchive: true
+            )
+        }
+
+        success {
+            echo 'DevSecOps security pipeline completed successfully.'
+        }
+
+        failure {
+            echo 'Security pipeline failed. Review the logs and reports.'
+        }
+
+        cleanup {
+            echo 'Pipeline execution finished.'
+        }
+    }
+}

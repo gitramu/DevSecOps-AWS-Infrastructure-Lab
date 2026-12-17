@@ -1,34 +1,36 @@
-﻿# Terraform
-.terraform/
+﻿# Terraform working directories
+**/.terraform/*
+
+# Terraform state files
 *.tfstate
 *.tfstate.*
+*.tfstate.backup
+
+# Terraform plans
 *.tfplan
+*.plan
+
+# Terraform crash logs
 crash.log
+crash.*.log
+
+# Variable files containing secrets
+*.tfvars
+*.tfvars.json
+
+# Terraform override files
 override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Secrets and environment files
+# Local environment files
 .env
 .env.*
+
+# Keep example environment files
 !.env.example
-*.pem
-*.key
-secrets/
 
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# Security scan reports
-security-reports/*
-!security-reports/.gitkeep
-
-# IDE and operating system
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
+# Generated security scan reports (keep local)
+reports/
+security-reports/
