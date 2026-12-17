@@ -1,6 +1,17 @@
+
+
+# Existing cost and architecture decisions
 skip-check:
-  - CKV_AWS_338
-  - CKV_AWS_252
-  - CKV2_AWS_62
-  - CKV_AWS_18
-  - CKV_AWS_144
+  - CKV_AWS_338   # CloudWatch retention intentionally set to 30 days
+  - CKV_AWS_252   # SNS notification integration deferred
+  - CKV2_AWS_62   # S3 event notifications deferred
+  - CKV_AWS_18    # Separate S3 access logging destination deferred
+  - CKV_AWS_144   # Cross-region replication deferred
+
+  # Accepted KMS key-policy exceptions:
+  # Account-root administration is retained for recovery.
+  # KMS key policies use wildcard resource scope.
+  # Service access is constrained by principals and conditions.
+  - CKV_AWS_109
+  - CKV_AWS_111
+  - CKV_AWS_356
