@@ -1,39 +1,73 @@
-# AWS DevSecOps Infrastructure Lab — Architecture
+# AWS DevSecOps Infrastructure Lab
 
-## 1. Project Overview
+A hands-on DevSecOps project demonstrating AWS infrastructure security, Infrastructure as Code (IaC), automated security scanning, CI/CD integration, and Kubernetes security best practices.
 
-This project demonstrates a reusable AWS DevSecOps environment built with Terraform, security monitoring, Infrastructure as Code scanning, CI/CD automation, and Kubernetes security practices.
+The project uses Terraform to define AWS infrastructure and integrates Jenkins, Checkov, and Trivy to introduce security checks into the development workflow.
 
-The infrastructure repository is maintained separately from the existing Employee Management System application.
+> **Project status:** Local development and validation are in progress. Terraform validation and security scans have been performed. Successful deployment of the complete infrastructure to AWS has not been established.
 
-## 2. Architecture Summary
+## 1. Project Objectives
 
-AWS region: `us-east-1`
+- Build reusable AWS infrastructure using Terraform.
+- Apply cloud security best practices to networking, IAM, logging, and storage.
+- Automate Terraform validation through Jenkins.
+- Identify infrastructure misconfigurations using Checkov and Trivy.
+- Apply Kubernetes security controls to application manifests.
+- Generate security reports for review and remediation.
+- Demonstrate security integration throughout a DevSecOps workflow.
 
-| Component | Purpose | Status |
+## 2. Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Cloud Platform | AWS |
+| Infrastructure as Code | Terraform |
+| CI/CD | Jenkins |
+| IaC Security | Checkov |
+| Vulnerability and Misconfiguration Scanning | Trivy |
+| Container Orchestration | Kubernetes |
+| Kubernetes Configuration | YAML, Kustomize |
+| Source Control | Git, GitHub |
+| Operating Environment | Windows 11, Git Bash |
+
+## 3. Architecture Overview
+
+The project is organized into three main security areas:
+
+1. **AWS infrastructure:** Network isolation, IAM, CloudTrail, CloudWatch, S3, KMS, and GuardDuty.
+2. **CI/CD security:** Jenkins pipeline with Terraform formatting, validation, Checkov, and Trivy.
+3. **Kubernetes security:** Hardened application manifests, restricted pod security settings, and network policies.
+
+AWS region configured in the Terraform project: `us-east-1`.
+
+### Architecture components
+
+| Component | Purpose | Current status |
 |---|---|---|
-| VPC | Isolated lab network | Terraform configuration validated |
-| Public subnets | Public network tier | Terraform configuration validated |
-| Private subnets | Private network tier | Terraform configuration validated |
-| Internet Gateway | Public subnet routing | Terraform configuration validated |
-| NAT Gateway | Private subnet outbound connectivity | Not configured |
-| VPC Flow Logs | Network traffic visibility | Terraform configuration validated |
-| IAM MFA role | MFA-protected inventory access | Terraform configuration validated |
-| CloudTrail | AWS API audit logging | Terraform configuration validated |
-| CloudWatch Logs | Centralized logging | Terraform configuration validated |
-| S3 | Audit log and state storage | Terraform configuration validated |
-| KMS | Encryption key management | Terraform configuration validated |
-| GuardDuty | Threat detection | Terraform configuration validated |
+| VPC | Isolated lab network | Configuration created and validated |
+| Public subnets | Public network tier | Configuration created and validated |
+| Private subnets | Private network tier | Configuration created and validated |
+| Internet Gateway | Public subnet connectivity | Configuration created and validated |
+| NAT Gateway | Private outbound connectivity | Not configured |
+| VPC Flow Logs | Network traffic monitoring | Configuration created and validated |
+| IAM MFA role | MFA-protected inventory access | Configuration created and validated |
+| CloudTrail | AWS API audit logging | Configuration created and validated |
+| CloudWatch Logs | Centralized logging | Configuration created and validated |
+| S3 | Audit log and Terraform state storage | Configuration created and validated |
+| KMS | Encryption key management | Configuration created and validated |
+| GuardDuty | Threat detection | Configuration created and validated |
 | EKS | Managed Kubernetes | Not deployed |
-| Kubernetes manifests | Sample application and security policies | Created and scanned |
+| Kubernetes manifests | Application and security policies | Created and scanned |
 
-Terraform validation is not equivalent to successful AWS deployment. Confirm actual AWS resource status independently.
+**Note:** Terraform formatting and validation do not prove that AWS resources have been deployed successfully.
 
-## 3. Network Architecture
+## 4. AWS Network Architecture
 
 VPC CIDR:
 
-`10.20.0.0/16`
+```text
+10.20.0.0/16
+```
 
 ### Public subnets
 
@@ -53,49 +87,49 @@ VPC CIDR:
 
 ### Routing design
 
-Public route table:
-
+**Public route table**
 - Local VPC routing.
 - Default route through the Internet Gateway.
 - Associated with public subnets.
 
-Private route table:
-
+**Private route table**
 - Local VPC routing only.
 - No NAT Gateway.
 - No direct internet route.
 
 Public IP assignment on subnet launch is disabled.
 
-Private subnets are intentionally isolated and do not currently have outbound internet connectivity.
+Private subnets are intentionally isolated and currently have no configured outbound internet connectivity.
 
-## 4. Network Monitoring
+## 5. Network Monitoring
 
 VPC Flow Logs configuration includes:
 
-- Traffic type: `ALL`.
-- CloudWatch log group: `/aws/vpc/devsecops-lab`.
-- Retention: 30 days.
-- Encryption: AWS KMS.
+- Traffic type: `ALL`
+- CloudWatch log group: `/aws/vpc/devsecops-lab`
+- Retention: 30 days
+- Encryption: AWS KMS
 
-Flow Logs provide network traffic visibility for monitoring and investigation.
+Flow Logs provide network traffic visibility to support monitoring and security investigations.
 
-## 5. IAM and MFA
+## 6. IAM and MFA Security
 
-The project defines an IAM role:
+The project defines the IAM role:
 
-`DevSecOpsLabMFAAccess`
+```text
+DevSecOpsLabMFAAccess
+```
 
 Security characteristics:
 
 - MFA is required for role assumption.
-- Maximum session duration is 3600 seconds.
-- Permissions are limited to read-only infrastructure inventory.
-- No infrastructure deployment permissions are granted by the role.
+- Maximum session duration: 3600 seconds.
+- Permissions are restricted to read-only infrastructure inventory.
+- The role does not grant infrastructure deployment permissions.
 
-The IAM user must already have an MFA device configured for MFA-protected role assumption.
+An IAM user must already have an MFA device configured for MFA-protected role assumption.
 
-## 6. AWS CloudTrail
+## 7. AWS CloudTrail and Audit Logging
 
 The CloudTrail configuration includes:
 
@@ -109,56 +143,57 @@ The CloudTrail configuration includes:
 
 ### Audit log storage
 
-The configuration includes:
+The S3 configuration includes:
 
-- S3 public access blocking.
+- Public access blocking.
 - Bucket ownership controls.
-- Bucket versioning.
+- Versioning.
 - KMS server-side encryption.
 - HTTPS-only bucket policy.
 - Lifecycle management.
 
-S3 lifecycle configuration:
+Configured lifecycle rules:
 
 - Current log objects expire after 180 days.
 - Noncurrent object versions expire after 30 days.
+- CloudWatch Logs retention is configured for 30 days.
 
-CloudWatch Logs retention is configured for 30 days.
-
-## 7. Amazon GuardDuty
+## 8. Amazon GuardDuty
 
 The project defines a GuardDuty detector in `us-east-1`.
 
-The detector is configured with foundational threat detection enabled.
+Foundational threat detection is enabled in the Terraform configuration.
 
-Optional features such as S3 data events, EKS monitoring, EBS malware protection, RDS login events, and Lambda network logs are currently disabled in the Terraform configuration.
+Optional features such as S3 data events, EKS monitoring, EBS malware protection, RDS login events, and Lambda network logs are currently disabled.
 
-These optional features can be evaluated later based on security requirements and cost.
+These features can be evaluated later based on security requirements and AWS costs.
 
-## 8. Terraform State Management
+## 9. Terraform State Management
 
-The project includes an S3 state bootstrap configuration.
+The project includes an S3 state-bootstrap configuration.
 
 The state bucket configuration includes:
 
 - S3 state storage.
-- Server-side encryption using SSE-S3.
+- SSE-S3 encryption.
 - Bucket versioning.
 - Public access blocking.
 - Ownership controls.
 - HTTPS-only bucket policy.
 
-Selected Terraform environments use an S3 backend with native S3 state locking through:
+Selected Terraform environments use an S3 backend with native S3 state locking:
 
-`use_lockfile = true`
+```hcl
+use_lockfile = true
+```
 
-The bootstrap configuration maintains its own local state and must not use the bucket it creates as its own backend.
+The bootstrap configuration maintains its own local state and does not use the bucket it creates as its own backend.
 
 State files, backup files, plan files, and credentials must never be committed to Git.
 
-### Deferred state-bucket improvements
+### Deferred improvements
 
-The following security enhancements remain under review:
+The following state-bucket security enhancements remain under review:
 
 - S3 access logging.
 - Customer-managed KMS encryption.
@@ -166,73 +201,65 @@ The following security enhancements remain under review:
 - Cross-region replication.
 - Event notifications.
 
-These are documented as deferred work rather than silently suppressed security findings.
+These items are documented for future evaluation rather than treated as completed controls.
 
-## 9. CI/CD Security Architecture
+## 10. Jenkins CI/CD Security Pipeline
 
-The project includes a Jenkins pipeline at:
+Pipeline location:
 
-`ci-cd/jenkins/Jenkinsfile`
+```text
+ci-cd/jenkins/Jenkinsfile
+```
 
-Current pipeline stages include:
+Current pipeline stages:
 
-1. Source checkout.
+1. Source checkout from GitHub.
 2. Tool availability checks.
 3. Terraform formatting.
 4. Terraform initialization without backend access.
 5. Terraform validation.
-6. Checkov security scanning.
+6. Checkov Terraform security scanning.
 7. Trivy filesystem scanning.
 8. Security report archiving.
 
-Kubernetes configuration scanning has been completed locally. Jenkins integration is a planned enhancement unless confirmed in the Jenkinsfile.
+### Security tools
 
-The pipeline does not contain an infrastructure deployment stage.
+**Checkov**
+- Scans Terraform infrastructure configuration.
+- Identifies insecure infrastructure settings.
+- Generates JSON security reports.
 
-The pipeline must execute on a trusted Linux Jenkins agent.
+**Trivy**
+- Scans filesystem contents.
+- Checks infrastructure misconfigurations.
+- Detects secrets.
+- Supports vulnerability scanning.
 
-Jenkins credentials must be stored in an approved credentials manager and must never be hardcoded in pipeline files.
+### Jenkins environment
 
-## 10. Security Scanning
+The local Jenkins environment has been configured on Windows 11 using Git Bash to execute shell-based pipeline steps.
 
-### Checkov
+The pipeline does not contain an AWS infrastructure deployment stage.
 
-Checkov is used for Terraform infrastructure security scanning.
+Jenkins credentials should be stored in an approved credentials manager and must never be hardcoded in pipeline files.
 
-The full Terraform scan has been performed.
+**Current limitation:** Security findings have been detected during pipeline execution. The final quality-gate behavior is still being reviewed and must be corrected and verified before claiming that the pipeline reliably blocks failed security scans.
 
-Some findings remain open or intentionally deferred. Review the reports and associated architectural decisions before considering them resolved.
+## 11. Kubernetes Security
 
-### Trivy
+Kubernetes manifests are maintained under:
 
-Trivy is used for:
-
-- Filesystem vulnerability scanning.
-- Infrastructure misconfiguration scanning.
-- Secret scanning.
-- Kubernetes configuration scanning.
-
-The Kubernetes configuration scan reported zero HIGH or CRITICAL misconfigurations across the four scanned resource files.
-
-Reports are maintained in the `reports/` directory.
-
-### SonarQube
-
-SonarQube integration is a future enhancement for source-code quality and static analysis.
-
-## 11. Kubernetes Security Architecture
-
-The project includes locally maintained Kubernetes manifests under:
-
-`kubernetes/base/`
+```text
+kubernetes/base/
+```
 
 ### Application resources
 
-- Namespace: `devsecops-lab`.
-- Deployment: `nginx`.
-- Replicas: 2.
-- Service type: `ClusterIP`.
-- NetworkPolicy: ingress restriction.
+- Namespace: `devsecops-lab`
+- Deployment: `nginx`
+- Replicas: 2
+- Service type: `ClusterIP`
+- NetworkPolicy: ingress restriction
 
 ### Security controls
 
@@ -245,27 +272,29 @@ The project includes locally maintained Kubernetes manifests under:
 - Service account token automount disabled.
 - CPU and memory requests and limits.
 - Readiness and liveness probes.
-- Temporary writable directories mounted through `emptyDir`.
+- Temporary writable directories using `emptyDir`.
 
 The manifests are composed using Kustomize.
 
-Local rendering command:
+Render the manifests locally:
 
 ```powershell
 kubectl kustomize .\kubernetes\base
 ```
 
-The rendered configuration is stored at:
+Rendered configuration:
 
-`reports/kubernetes-rendered.yaml`
+```text
+reports/kubernetes-rendered.yaml
+```
 
-The configuration has been scanned using Trivy.
+The Kubernetes configuration scan using Trivy reported zero HIGH or CRITICAL misconfigurations across four scanned resource files.
 
 ### EKS deployment status
 
 No EKS cluster has been provisioned by this project.
 
-Before deployment:
+Before a future deployment:
 
 - Verify the NGINX image version and digest.
 - Scan the container image for vulnerabilities.
@@ -274,9 +303,35 @@ Before deployment:
 - Review IAM permissions and cluster access.
 - Estimate AWS costs.
 
-## 12. Cost Management
+## 12. Security Scanning and Reporting
 
-Potential cost sources include:
+Security reports are generated to help identify and investigate misconfigurations.
+
+| Tool | Scan purpose |
+|---|---|
+| Checkov | Terraform IaC security |
+| Trivy | Filesystem security |
+| Trivy | Kubernetes configuration security |
+
+The Jenkins pipeline archives reports under:
+
+```text
+security-reports/
+```
+
+Local reports are maintained under:
+
+```text
+reports/
+```
+
+Security findings must be reviewed and remediated according to their severity, impact, and architectural requirements.
+
+A generated report is evidence of a scan, not proof that every security control has passed.
+
+## 13. Cost Management
+
+Potential AWS cost sources include:
 
 - KMS keys and requests.
 - CloudWatch Logs ingestion and retention.
@@ -287,50 +342,9 @@ Potential cost sources include:
 - NAT Gateway.
 - EKS cluster and worker resources.
 
-No additional billable AWS infrastructure should be provisioned without reviewing costs and the Terraform plan.
+No additional billable AWS infrastructure should be provisioned without reviewing the Terraform plan and estimated costs.
 
-## 13. Teardown and Cleanup
-
-Before destroying resources:
-
-1. Review all Terraform states.
-2. Identify dependencies between infrastructure components.
-3. Destroy dependent infrastructure before shared services.
-4. Preserve the Terraform state bucket until all other states are safely removed.
-5. Empty versioned S3 buckets before deletion.
-6. Schedule KMS key deletion only after confirming dependencies.
-7. Verify CloudTrail and GuardDuty resources.
-8. Review AWS billing.
-9. Decide the disposition of the separate EMS infrastructure.
-
-Never delete Terraform state storage before confirming that all dependent environments have been safely handled.
-
-## 14. Project Status
-
-### Completed locally
-
-- Terraform configurations created and validated.
-- Terraform formatting checks completed.
-- Checkov Terraform scanning performed.
-- Trivy filesystem scanning performed.
-- Jenkins security pipeline created.
-- Kubernetes manifests created.
-- Kubernetes manifests rendered with Kustomize.
-- Trivy Kubernetes configuration scan completed.
-- Security reports generated.
-- Git ignore rules configured for Terraform state and plan files.
-
-### Remaining work
-
-- Confirm actual AWS deployment status.
-- Integrate Kubernetes scanning into Jenkins.
-- Scan and update the container image.
-- Review deferred S3 security findings.
-- Improve automated security reporting.
-- Add operational documentation.
-- Review repository contents before publication.
-
-## 15. Repository Structure
+## 14. Repository Structure
 
 ```text
 DevSecOps-Lab/
@@ -357,12 +371,72 @@ DevSecOps-Lab/
 └── README.md
 ```
 
-## 16. Important Security Notice
+## 15. Project Progress
 
-The existing EMS application and its infrastructure are separate from this project.
+### Completed locally
 
-The EC2 Jenkins host associated with that environment has exhibited suspicious process activity and must be treated as potentially compromised until investigated and recovered.
+- Terraform configurations created.
+- Terraform formatting and validation performed.
+- Checkov Terraform scanning performed.
+- Trivy filesystem scanning performed.
+- Jenkins security pipeline created.
+- Kubernetes manifests created.
+- Kubernetes manifests rendered using Kustomize.
+- Trivy Kubernetes configuration scan completed.
+- Security reports generated and archived.
+- Git ignore rules configured for Terraform state and plan files.
 
-Do not use that Jenkins server for builds, credential entry, or deployments until it has been investigated and recovered.
+### Planned improvements
 
-Local development and validation of this repository can continue independently.
+- Correct and verify the Jenkins security quality gate.
+- Review and remediate relevant Checkov and Trivy findings.
+- Integrate Kubernetes scanning into Jenkins.
+- Scan and update the container image.
+- Evaluate deferred S3 security controls.
+- Improve automated security reporting.
+- Add architecture diagrams and operational documentation.
+- Confirm AWS deployment status before documenting any resources as deployed.
+
+## 16. Teardown and Cleanup
+
+Before destroying infrastructure:
+
+1. Review all Terraform states.
+2. Identify dependencies between infrastructure components.
+3. Destroy dependent infrastructure before shared services.
+4. Preserve the Terraform state bucket until dependent states are safely removed.
+5. Empty versioned S3 buckets before deletion.
+6. Schedule KMS key deletion only after confirming dependencies.
+7. Verify CloudTrail and GuardDuty resources.
+8. Review AWS billing.
+9. Handle any separate application infrastructure independently.
+
+Never delete Terraform state storage before confirming that all dependent environments have been safely handled.
+
+## 17. Important Security Notice
+
+The Employee Management System (EMS) application and its infrastructure are separate from this repository.
+
+This project is maintained independently. Do not reuse credentials, infrastructure access, or potentially compromised build environments from unrelated projects.
+
+Use trusted development environments and verify the security of Jenkins hosts before entering credentials or running deployments.
+
+## 18. Interview Discussion Points
+
+This project provides practical topics to discuss during DevSecOps and AWS DevOps interviews:
+
+- How Terraform helps implement Infrastructure as Code.
+- Why public and private subnets are separated.
+- How VPC Flow Logs support network monitoring.
+- Why MFA is important for privileged IAM access.
+- How CloudTrail supports AWS auditing.
+- How S3 versioning and state locking protect Terraform state.
+- How Checkov detects IaC security misconfigurations.
+- How Trivy supports filesystem and Kubernetes security scanning.
+- How Jenkins automates validation and security checks.
+- Why a security quality gate should block builds when defined security requirements are not met.
+- Why infrastructure deployment and validation are separate activities.
+
+---
+
+**Disclaimer:** This repository is a learning and demonstration project. Review all configurations, permissions, costs, and security findings before using them in a production environment.
