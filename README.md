@@ -40,6 +40,10 @@ The project is organized into three main security areas:
 
 AWS region configured in the Terraform project: `us-east-1`.
 
+### AWS DevSecOps Architecture Diagram
+
+![AWS DevSecOps Architecture](documentation/architecture.png)
+
 ### Architecture components
 
 | Component | Purpose | Current status |
@@ -116,9 +120,7 @@ Flow Logs provide network traffic visibility to support monitoring and security 
 
 The project defines the IAM role:
 
-```text
-DevSecOpsLabMFAAccess
-```
+`DevSecOpsLabMFAAccess`
 
 Security characteristics:
 
@@ -207,9 +209,7 @@ These items are documented for future evaluation rather than treated as complete
 
 Pipeline location:
 
-```text
-ci-cd/jenkins/Jenkinsfile
-```
+`ci-cd/jenkins/Jenkinsfile`
 
 Current pipeline stages:
 
@@ -249,9 +249,7 @@ Jenkins credentials should be stored in an approved credentials manager and must
 
 Kubernetes manifests are maintained under:
 
-```text
-kubernetes/base/
-```
+`kubernetes/base/`
 
 ### Application resources
 
@@ -284,9 +282,7 @@ kubectl kustomize .\kubernetes\base
 
 Rendered configuration:
 
-```text
-reports/kubernetes-rendered.yaml
-```
+`reports/kubernetes-rendered.yaml`
 
 The Kubernetes configuration scan using Trivy reported zero HIGH or CRITICAL misconfigurations across four scanned resource files.
 
@@ -315,15 +311,11 @@ Security reports are generated to help identify and investigate misconfiguration
 
 The Jenkins pipeline archives reports under:
 
-```text
-security-reports/
-```
+`security-reports/`
 
 Local reports are maintained under:
 
-```text
-reports/
-```
+`reports/`
 
 Security findings must be reviewed and remediated according to their severity, impact, and architectural requirements.
 
@@ -366,7 +358,8 @@ DevSecOps-Lab/
 ├── reports/
 ├── security-reports/
 ├── documentation/
-│   └── architecture.md
+│   ├── architecture.md
+│   └── architecture.png
 ├── .gitignore
 └── README.md
 ```
