@@ -15,6 +15,9 @@ pipeline {
     environment {
         PROJECT_NAME = 'DevSecOps-AWS-Infrastructure'
         SECURITY_REPORT_DIR = 'security-reports'
+        CHECKOV_FAILED = 'false'
+        CHECKOV_REPORT_FAILED = 'false'
+        TRIVY_FAILED = 'false'
     }
 
     stages {
@@ -73,48 +76,99 @@ pipeline {
 
         stage('Checkov Security Scan') {
             steps {
-                sh '''
-                    set -eu
-                    mkdir -p "$SECURITY_REPORT_DIR"
+                script {
+                    sh 'mkdir -p "$SECURITY_REPORT_DIR"'
 
-                    checkov \
-                        -d terraform \
-                        --framework terraform \
-                        --quiet \
-                        --output cli \
-                        --soft-fail-on MEDIUM,LOW
+                    echo 'Generating Checkov JSON report...'
 
-                    checkov \
-                        -d terraform \
-                        --framework terraform \
-                        --output json \
-                        --output-file-path "$SECURITY_REPORT_DIR/checkov-report.json" \
-                        --soft-fail
-                '''
+                    def reportStatus = sh(
+                        returnStatus: true,
+                        script: '''
+                            checkov \
+                                -d terraform \
+                                --framework terraform \
+                                --output json \
+                                --output-file-path "$SECURITY_REPORT_DIR/checkov-report.json" \
+                                --soft-fail
+                        '''
+                    )
+
+                    if (reportStatus != 0) {
+                        env.CHECKOV_REPORT_FAILED = 'true'
+                        echo 'WARNING: Checkov JSON report generation failed.'
+                    }
+
+                    echo 'Running Checkov security quality gate...'
+
+                    def scanStatus = sh(
+                        returnStatus: true,
+                        script: '''
+                            checkov \
+                                -d terraform \
+                                --framework terraform \
+                                --quiet \
+                                --output cli \
+                                --soft-fail-on MEDIUM,LOW
+                        '''
+                    )
+
+                    if (scanStatus != 0) {
+                        env.CHECKOV_FAILED = 'true'
+                        echo 'Checkov detected blocking security findings.'
+                    }
+                }
             }
         }
 
         stage('Trivy Filesystem Scan') {
             steps {
-                sh '''
-                    set -eu
-                    mkdir -p "$SECURITY_REPORT_DIR"
+                script {
+                    sh 'mkdir -p "$SECURITY_REPORT_DIR"'
 
-                    trivy fs \
-                        --scanners vuln,misconfig,secret \
-                        --severity HIGH,CRITICAL \
-                        --skip-dirs .git \
-                        --skip-dirs '**/.terraform' \
-                        --skip-dirs security-reports \
-                        --skip-files '**/*.tfstate' \
-                        --skip-files '**/*.tfstate.*' \
-                        --skip-files '**/*.tfplan' \
-                        --skip-files '**/crash.log' \
-                        --exit-code 1 \
-                        --format json \
-                        --output "$SECURITY_REPORT_DIR/trivy-fs-report.json" \
-                        .
-                '''
+                    echo 'Running Trivy filesystem security scan...'
+
+                    def trivyStatus = sh(
+                        returnStatus: true,
+                        script: '''
+                            trivy fs \
+                                --scanners vuln,misconfig,secret \
+                                --severity HIGH,CRITICAL \
+                                --skip-dirs .git \
+                                --skip-dirs '**/.terraform' \
+                                --skip-dirs security-reports \
+                                --skip-files '**/*.tfstate' \
+                                --skip-files '**/*.tfstate.*' \
+                                --skip-files '**/*.tfplan' \
+                                --skip-files '**/crash.log' \
+                                --exit-code 1 \
+                                --format json \
+                                --output "$SECURITY_REPORT_DIR/trivy-fs-report.json" \
+                                .
+                        '''
+                    )
+
+                    if (trivyStatus != 0) {
+                        env.TRIVY_FAILED = 'true'
+                        echo 'Trivy detected blocking findings or encountered an error.'
+                    }
+                }
+            }
+        }
+
+        stage('Security Quality Gate') {
+            steps {
+                script {
+                    if (env.CHECKOV_REPORT_FAILED == 'true') {
+                        error('Checkov JSON report generation failed.')
+                    }
+
+                    if (env.CHECKOV_FAILED == 'true' ||
+                        env.TRIVY_FAILED == 'true') {
+                        error('Security quality gate failed. Review the archived reports.')
+                    }
+
+                    echo 'All security quality gates passed.'
+                }
             }
         }
     }
